@@ -11,15 +11,15 @@
 /* VOICE: libreta de trabajo de una repostería casera, clara y cálida.
    IDEA: la tarjeta de Deli-Rico (rosa harina, carbón y frambuesa) convertida en herramienta de trabajo.
    PICTURE: el logo de la marca en la banda superior.
-   COLOUR and TYPE: rosa pálido de la marca en la banda, carbón para texto, frambuesa del logo como acento; Quicksand para títulos (como el letrero), Dancing Script solo para el lema, Nunito Sans para datos.
+   COLOUR and TYPE: zarzamora profunda en la banda (preferida por el dueño sobre el rosa de la tarjeta), blanco de trabajo, rosa frambuesa como acento; Quicksand para títulos (como el letrero), Dancing Script solo para el lema, Nunito Sans para datos.
    LAYOUT: banda superior con logo y pestañas, contenido a 1240px, tablas que se apilan en el celular. */
-:root{color-scheme:light dark;--bg:light-dark(#fff8f8,#1b1617);--card:light-dark(#fff,#262021);--ink:light-dark(#3a3635,#f6ecec);--mute:light-dark(#7a6a6d,#bba9ac);--line:light-dark(#f0dcdc,#3d3335);--band:light-dark(#fbd3d3,#2c2526);--bandInk:light-dark(#3a3635,#f6ecec);--bandMute:light-dark(#6e5a5e,#d6c2c6);--acc:light-dark(#ab4d71,#e384a8);--warn:light-dark(#b45309,#f5a254);--ok:light-dark(#2f7d4f,#6fd29a);--soft:light-dark(#fdeaea,#332a2c);--onAcc:light-dark(#fff,#2a1a1f)}
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f9,#170d12);--card:light-dark(#fff,#22141b);--ink:light-dark(#2a1520,#f4e8ee);--mute:light-dark(#7b6370,#b79fab);--line:light-dark(#ecdfe5,#3a2530);--band:light-dark(#5b1a3c,#3d0f27);--acc:light-dark(#d63a78,#f0679d);--warn:light-dark(#b45309,#f5a254);--ok:light-dark(#2f7d4f,#6fd29a);--soft:light-dark(#f8e7ef,#2f1824);--bandInk:#fff;--bandMute:#f3d6e3;--onAcc:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Quicksand,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
 header{background:var(--band);color:var(--bandInk);padding:16px max(5vw,16px) 0}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:10px}.brand img{width:68px;height:68px;border-radius:50%;flex:none;box-shadow:0 2px 8px #3a363533}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:10px}.brand img{width:68px;height:68px;border-radius:50%;flex:none;box-shadow:0 2px 8px #0004}
 .brand small{display:block;font:500 13px/1.2 Quicksand,sans-serif;letter-spacing:.04em;color:var(--bandMute)}
 header h1{font-size:clamp(28px,4vw,38px);font-weight:600}header p{margin:2px 0 0;color:var(--bandMute);font:600 18px/1.2 'Dancing Script',cursive}
 nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
@@ -51,7 +51,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .sec{margin:16px 0 4px;font-size:13px;font-weight:700;color:var(--acc)}
 .muted{color:var(--mute)}.small{font-size:13px}.warn{color:var(--warn)}
 dialog{border:0;border-radius:16px;padding:0;width:min(760px,96vw);max-height:92vh;overflow:hidden;background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0005}
-dialog::backdrop{background:#3a363588}
+dialog::backdrop{background:#1a0a1288}
 .dh{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 .db{padding:16px 18px;display:grid;gap:12px;max-height:calc(92vh - 150px);overflow:auto}
 .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

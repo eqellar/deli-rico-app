@@ -118,7 +118,7 @@ function resumen(P){
  const rs=S.rec.map(r=>({r,c:recCost(r,P)})).sort((a,b)=>b.c.tot-a.c.tot);const max=Math.max(1,...rs.map(x=>x.c.tot));
  const sinPrecio=S.mp.filter(m=>costBase(m,P)==null),bajos=S.mp.filter(m=>num(m.stockMin)>0&&stock(m)<num(m.stockMin));
  const mes=today().slice(0,7),gastoMes=S.com.filter(c=>(c.fecha||'').startsWith(mes)).reduce((s,c)=>s+(c.lineas||[]).reduce((t,l)=>t+(num(l.cant)||0)*(num(l.precio)||0),0),0);
- return avisos()+`<div class="top"><div><h2>Costo por pastel</h2><p class="sub">Con el último precio pagado de cada ingrediente, más mano de obra y gastos extras.</p></div><a class="btn" href="#recetas" style="display:inline-grid;place-items:center;text-decoration:none">Ver recetas</a></div>
+ return avisos()+`<div class="top"><div><h2>Costo por pastel</h2><p class="sub">Con el último precio pagado de cada ingrediente, más mano de obra y gastos extras.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-respaldo="1">Descargar respaldo</button><a class="btn" href="#recetas" style="display:inline-grid;place-items:center;text-decoration:none">Ver recetas</a></div></div>
  <div class="grid">${rs.map(({r,c})=>`<div class="card"><h3 style="font-size:19px">${esc(r.nombre)}</h3><p class="sub">${esc(r.rinde)}</p>
  <div class="bar"><i style="width:${(c.tot/max*100).toFixed(1)}%"></i></div>
  <div class="cost"><span class="big">${money(c.tot)}</span><span class="muted">costo · ${money(c.por)} por porción</span></div><p class="small" style="margin:4px 0 0">Precio sugerido <b>${money(c.precio)}</b> con ${esc(c.mg)}% de margen</p>
@@ -228,6 +228,47 @@ function cumples(){const px=proxFechas(60),all=[];S.cli.forEach(c=>(c.fechas||[]
  <div class="sec" style="font-size:15px;margin-top:24px">Todas las fechas</div>
  <table class="stack"><thead><tr><th>Fecha</th><th>Festejado</th><th>Cliente</th></tr></thead><tbody>${all.map(x=>`<tr class="click" data-edit-cli="${esc(x.c.id)}"><td>${fmd(x.f.fecha)}</td><td>${esc(x.f.quien)} <span class="small muted">${esc(x.f.motivo||'Cumpleaños')}</span></td><td>${esc(x.c.nombre)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Aún no hay fechas. Agrégalas en cada cliente o al tomar un pedido.</td></tr>'}</tbody></table>`}
 
+/* ---------- respaldo xlsx (sin librerías) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+ for(const[name,txt]of files){const nb=enc.encode(name),db=enc.encode(txt),crc=CRC(db);
+  const head=[...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)];
+  parts.push(new Uint8Array(head),nb,db);
+  cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+  off+=head.length+nb.length+db.length}
+ const csz=cen.reduce((s,a)=>s+a.length,0);
+ return new Blob([...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(csz),...u32(off),...u16(0)])])}
+const xe=v=>String(v??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+function xlsx(sheets){const F=[],ws=sheets.map((sh,si)=>{const all=[sh.cols,...sh.rows];
+  const rows=all.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>{const ref=colL(ci)+(ri+1),st=ri===0?' s="1"':'';return typeof v==='number'&&isFinite(v)?`<c r="${ref}"${st}><v>${v}</v></c>`:v===''||v==null?'':`<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join('')}</row>`).join('');
+  F.push([`xl/worksheets/sheet${si+1}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${sh.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${Math.min(45,Math.max(10,String(c).length+4,...sh.rows.slice(0,200).map(r=>String(r[i]??'').length+2)))}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData></worksheet>`]);
+  return sh.name.replace(/[\\\/?*\[\]:]/g,'').slice(0,31)});
+ return zip([
+  ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ws.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${ws.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${ws.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${ws.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+  ...F])}
+function respaldo(){const P=prices(),N=v=>num(v)??'',cn=id=>(cliById(id)||{}).nombre||'',mn=id=>(mpById(id)||{}).nombre||id||'';
+ const sh=[
+ {name:'Pedidos',cols:['ID','Fecha entrega','Hora','Cliente','Pastel','Personas','Entrega','Dirección','Para','Mensaje','Precio','Anticipo','Por cobrar','Estado','Pagado','Recibió','Entregado en','Notas'],rows:[...S.ped].sort(pedSort).map(p=>[p.id,p.fecha,p.hora,cn(p.cliente),prodName(p),N(p.personas),p.entrega,p.direccion,p.festejado,p.mensaje,N(p.precio),N(p.anticipo),saldo(p),p.estado,p.pagado?'Sí':'',p.recibio,p.entregadoEn,p.notas])},
+ {name:'Clientes',cols:['ID','Nombre','Teléfono','Dirección','Notas'],rows:S.cli.map(c=>[c.id,c.nombre,c.telefono,c.direccion,c.notas])},
+ {name:'Cumpleaños',cols:['Cliente','Festejado','Día y mes','Motivo'],rows:S.cli.flatMap(c=>(c.fechas||[]).map(f=>[c.nombre,f.quien,fmd(f.fecha),f.motivo]))},
+ {name:'Compras',cols:['ID','Folio','Fecha','Proveedor','Pago','Materia prima','Cantidad','Precio unitario','Importe'],rows:[...S.com].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).flatMap(c=>(c.lineas||[]).map(l=>[c.id,c.folio,c.fecha,provName(c.proveedor),c.pago,mn(l.mp),N(l.cant),N(l.precio),(num(l.cant)||0)*(num(l.precio)||0)]))},
+ {name:'Materias primas',cols:['ID','Nombre','Categoría','Presentación','Unidad base','Unidades por presentación','Proveedor','Código','Stock mínimo','Existencia','Precio manual','Fecha precio manual','Último precio ticket','Costo por unidad base'],rows:S.mp.map(m=>{const p=P[m.id];return [m.id,m.nombre,m.categoria,m.presentacion,m.unidad,N(m.cant),provName(m.proveedor),m.codigo,N(m.stockMin),+stock(m).toFixed(4),N(m.precioManual),m.precioFecha,p?N(p.precio):'',costBase(m,P)??'']})},
+ {name:'Proveedores',cols:['ID','Nombre','Razón social','RFC','Teléfono','Contacto','Dirección','Notas'],rows:S.prov.map(p=>[p.id,p.nombre,p.razon,p.rfc,p.telefono,p.contacto,p.direccion,p.notas])},
+ {name:'Recetas',cols:['ID','Nombre','Rinde','Porciones','Suma gastos fijos','Margen %','Costo','Precio sugerido'],rows:S.rec.map(r=>{const c=recCost(r,P);return [r.id,r.nombre,r.rinde,N(r.porciones),r.fijos===false?'No':'Sí',c.mg,+c.tot.toFixed(2),+c.precio.toFixed(2)]})},
+ {name:'Ingredientes',cols:['Receta','Sección','Ingrediente','ID materia','Cantidad','Unidad','Cantidad en unidad base','Nota'],rows:S.rec.flatMap(r=>(r.lineas||[]).map(l=>[r.nombre,l.seccion,l.ing||mn(l.mp),l.mp,N(l.cant),l.unidad,N(l.base),l.nota]))},
+ {name:'Gastos de receta',cols:['Receta','Concepto','Monto'],rows:S.rec.flatMap(r=>(r.gastos||[]).map(g=>[r.nombre,g.concepto,N(g.monto)]))},
+ {name:'Gastos fijos',cols:['Concepto','Monto al mes','Nota'],rows:[...(fixedCfg().items||[]).map(i=>[i.concepto,N(i.monto),i.nota]),['Pasteles al mes',N(fixedCfg().pasteles),'']]},
+ {name:'Ajustes inventario',cols:['ID','Fecha','Materia prima','Cambio','Motivo'],rows:S.aj.map(a=>[a.id,a.fecha,mn(a.mp),N(a.delta),a.motivo])}];
+ return xlsx(sh)}
+async function descargar(){const dl=await claude.use('downloads').catch(()=>null);if(!dl){toast('Las descargas no están disponibles aquí');return}
+ try{await dl.save({filename:`deli-rico-respaldo-${today()}.xlsx`,data:respaldo()});toast('Respaldo descargado')}catch(e){if(e&&e.code!=='declined')toast(e&&e.code==='host_unavailable'?'Ábrelo en un navegador o computadora para descargar':'No se pudo descargar')}}
+
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dform');let onSave=null,onDel=null;
 const opt=(arr,sel,lab=x=>x,val=x=>x)=>arr.map(x=>`<option value="${esc(val(x))}" ${val(x)===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
@@ -326,8 +367,9 @@ function entregar(p){const sd=saldo(p);
   try{await db.collection(COLS.ped).doc(p.id).update(d);toast('Entregado');return true}catch(e){toast('No se pudo guardar');return false}})}
 async function setEstado(id,e){try{await db.collection(COLS.ped).doc(id).update({estado:e});toast(e)}catch(x){toast('No se pudo guardar')}}
 
-$('#main').addEventListener('click',e=>{const t=e.target.closest('[data-edit-ped],[data-edit-cli],[data-entregar],[data-estado],[data-toggle-ped],[data-rec],[data-edit-rec],[data-edit-com],[data-edit-mp],[data-edit-prov],[data-new],[data-count]');if(!t)return;const d=t.dataset;
+$('#main').addEventListener('click',e=>{const t=e.target.closest('[data-respaldo],[data-edit-ped],[data-edit-cli],[data-entregar],[data-estado],[data-toggle-ped],[data-rec],[data-edit-rec],[data-edit-com],[data-edit-mp],[data-edit-prov],[data-new],[data-count]');if(!t)return;const d=t.dataset;
  if(!db&&!d.rec){toast('Sin conexión a los datos');return}
+ if(d.respaldo){descargar();return}
  if(d.togglePed){pedTodos=!pedTodos;render();return}
  if(d.editPed){editPed(S.ped.find(x=>x.id===d.editPed));return}if(d.editCli){editCli(cliById(d.editCli));return}if(d.entregar){entregar(S.ped.find(x=>x.id===d.entregar));return}if(d.estado){setEstado(d.estado,d.to);return}
  if(d.rec){selRec=d.rec;render()}else if(d.editRec)editRec(S.rec.find(x=>x.id===d.editRec));else if(d.editCom)editCom(S.com.find(x=>x.id===d.editCom));else if(d.editMp)editMp(mpById(d.editMp));else if(d.editProv)editProv(S.prov.find(x=>x.id===d.editProv));else if(d.count)countMp(mpById(d.count));
